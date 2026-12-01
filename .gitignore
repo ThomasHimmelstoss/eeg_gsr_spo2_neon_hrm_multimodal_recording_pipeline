@@ -1,0 +1,31 @@
+# ---- Recorded data: NEVER commit (participant data, large files) ----
+*.xdf
+*.mat
+*.mp4
+*.csv
+*.tsv
+*.xlsx
+*.npz
+*_csv/
+data/
+recordings/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+test*.py
+
+# ---- MATLAB / Simulink build & cache files ----
+slprj/
+*.slxc
+*.mexw64
+*.asv
+*.autosave
+*_ert_rtw/
+*_grt_rtw/
+
+# ---- System ----
+Thumbs.db
+.DS_Store

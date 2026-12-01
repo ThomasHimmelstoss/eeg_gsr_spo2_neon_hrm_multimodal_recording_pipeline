@@ -1,0 +1,8 @@
+pylsl>=1.16
+numpy
+scipy
+matplotlib
+pyxdf
+bleak                       # hrm_lsl_bridge.py (BLE chest strap)
+pupil-labs-realtime-api     # neon_lsl_bridge.py
+# paho-mqtt                 # only if MQTT_ENABLED = True in hrm_lsl_bridge.py
