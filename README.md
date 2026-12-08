@@ -4,9 +4,11 @@ Multimodal lab recording with Lab Streaming Layer: g.tec g.Nautilus EEG + physio
 
 **Documentation:** [`docs/Lab_Session_Setup.md`](docs/Lab_Session_Setup.md) (overview, streams, EEG montages, session procedure) · [`docs/Neon_Integration.md`](docs/Neon_Integration.md) (Neon details and validation)
 
+**Light barrier** (outdoor onset markers, stream `LightBarrier`): separate repository with its own README; `load_session.py` merges its markers automatically.
+
 ## The golden rule
 
-1. Start everything that produces LSL streams: Simulink model, Neon app ("Stream over LSL" on), `lab_markers.py` and – if used – `neon_lsl_bridge.py` / `hrm_lsl_bridge.py` (one terminal each). Every stream must be visible in the LabRecorder (*Update*).
+1. Start everything that produces LSL streams: Simulink model, Neon app ("Stream over LSL" on), `lab_markers.py` and – if used – `neon_lsl_bridge.py` / `hrm_lsl_bridge.py` / `start_lightbarrier.bat` (light barrier repo) (one terminal each). Every stream must be visible in the LabRecorder (*Update*).
 2. **LabRecorder → Start** (tick all streams, **incl. `LabMarkers`** – it carries the EEG montage).
 3. **Then** start the native Neon recording (if Neon).
 4. Measurement – markers in `lab_markers.py` (`session_start` … `session_end`).

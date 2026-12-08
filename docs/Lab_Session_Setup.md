@@ -1,11 +1,11 @@
 # Lab session setup – LSL/LabRecorder (overview)
 
-Status: 03.11.2026. Central overview: which scripts, which streams, which procedure, which EEG montage. Details on the Neon: `Neon_Integration.md`.
+Status: 03.11.2026 (light barrier added 08.12.2026). Central overview: which scripts, which streams, which procedure, which EEG montage. Details on the Neon: `Neon_Integration.md`; on the light barrier: `README.md` of the separate light barrier repository.
 
 ## Principle
 - Every device sends its own LSL stream(s); **LabRecorder** records whatever is ticked → **any device combination works** (no required streams in the config).
 - Synchronization between streams: LSL (clock offsets in the XDF, applied when loading via `load_session.py`).
-- **Markers always come from one central place:** `lab_markers.py` (later the paradigm script, same stream name `LabMarkers`).
+- **Markers always come from one central place:** `lab_markers.py` (later the paradigm script, same stream name `LabMarkers`). Exception: device-generated markers with their own stream (light barrier → `LightBarrier`).
 
 ## Scripts (one terminal each, only for the devices in use)
 
@@ -14,6 +14,7 @@ Status: 03.11.2026. Central overview: which scripts, which streams, which proced
 | `lab_markers.py` | **always** | `LabMarkers` (markers you type; **stream metadata carries the EEG montage names**), `LabMarkers_PCClock` (value pair LSL time ↔ PC clock time every 60 s) |
 | `hrm_lsl_bridge.py` | HRM chest strap (Garmin HRM-Dual, BLE) | `HRM_HeartRate` (hr_bpm, contact, energy; ~1/s), `HRM_RR` (1 sample per heartbeat, rr_ms), `HRM_PCClock`, optional `HRM_MQTT` (simulation MQTT messages as markers, `MQTT_ENABLED`) |
 | `neon_lsl_bridge.py` v3 | Neon eye tracking | `NeonBridge_EyeEvents`, `NeonBridge_IMU`, `NeonBridge_ClockOffset`; **forwards `LabMarkers` to the Neon** (send_event, timestamp converted to the phone clock, `proc_clocksync` → also works if the marker stream comes from another PC) |
+| `start_lightbarrier.bat` (light barrier repo) | outdoor measurement with light barrier | `LightBarrier` markers: `break` (car enters the beam = onset), `clear` (car gone), `signal_lost` / `signal_ok` (barrier silent / sending again); backup CSV in `logs\`. Checks the PC setup at every start; on a new PC it asks for admin rights once and sets it up (static IP 192.168.1.102 on the cable adapter, routing, firewall, pylsl) |
 | `start_session.bat [neon] [hrm]` | optional | opens the required terminals in one go (each in its own titled window, `cmd /k` keeps errors visible); Python command adjustable in `PY` |
 
 Not via Python: Simulink (g.tec EEG/physio → its own LSL stream), Neon Companion app (built-in LSL: gaze + Neon events).
@@ -62,8 +63,8 @@ Goal: **mental workload** (primary: frontal theta ↑, parietal alpha ↓), affe
 1. Start the Simulink run (16ch or 8ch model)
 2. Neon app: "Stream over LSL" ON (if Neon)
 3. Check `MONTAGE_*` / `REF_*` in `lab_markers.py` match the caps and the study (standard vs. crossing; printed at start)
-4. `start_session.bat …` (or start the scripts by hand)
-5. LabRecorder: Update, tick the streams (**incl. `LabMarkers`** – carries the montage), Participant/Session/Task/Acq/Run → **Start**
+4. `start_session.bat …` (or start the scripts by hand); light barrier (if used, cable plugged in): `start_lightbarrier.bat` → console shows `light barrier is sending (heartbeat OK)`
+5. LabRecorder: Update, tick the streams (**incl. `LabMarkers`** – carries the montage; `LightBarrier` if used), Participant/Session/Task/Acq/Run → **Start**
 6. Start the native recording on the Neon (if Neon)
 7. In `lab_markers.py`: `session_start` → experiment, markers …
 
@@ -72,17 +73,21 @@ Goal: **mental workload** (primary: frontal theta ↑, parietal alpha ↓), affe
 2. Stop the Neon recording
 3. **Stop LabRecorder**
 4. Stop Simulink
-5. Close the scripts (`q` / Ctrl+C)
+5. Close the scripts (`q` / Ctrl+C; light barrier window: Ctrl+C)
 
 ## Timing notes
 - HRM: no device timestamp → stamped on arrival. HR (bpm) fine; RR: absolute beat times only rough (BLE delay), **RR intervals themselves exact** → HRV over windows of ≥30 s OK, not for beat-precise EEG alignment (use g.tec PPG for that).
 - Neon: see `Neon_Integration.md` (offset measurement every 60 s, drift ~10 ppm).
+- Light barrier: stamped on arrival (PC LSL clock); true edge ≤ ~6 ms before (one packet period). `clear` is sent 0.25 s late (`gap_s`) but carries the edge time. Between `signal_lost` and `signal_ok` a pass can be missed.
+
+## Network (outdoor)
+- Laptop on Wi-Fi (LSL devices) **and** cable (light barrier) at the same time; both may be `192.168.1.x`. The light barrier setup routes only the board (`192.168.1.204`) via the cable, everything else via Wi-Fi → Wi-Fi can stay on. Details: light barrier `README.md`, section 6.
 
 ## Clock time
 `load_session.py` uses value pairs from **all** streams with a `pc_unix_s` channel (`LabMarkers_PCClock`, `HRM_PCClock`, `NeonBridge_ClockOffset`) → since `lab_markers.py` is always running, the clock time is **always exact**. Without any pairs (old recordings): `wallclock_approx` from the XDF header (±1–2 s).
 
 ## Analysis (`load_session.py`)
-- Markers merged: `LabMarkers` = source `PC`, Neon copy = `Neon`, MQTT = `MQTT`; duplicates (same text ≤20 ms) shown only once.
+- Markers merged: `LabMarkers` = source `PC`, Neon copy = `Neon`, MQTT = `MQTT`, light barrier = `LightBarrier` (all four marker types; no code change needed); duplicates (same text ≤20 ms) shown only once. Passes table (break/clear pairs, durations, silent periods of the barrier): `load_lightbarrier.py` in the light barrier repo.
 - EEG channel names from the montage (`session.montage` shows which one was used; printed in the overview).
 - Note on the g.tec HR channel: shows ~147 bpm without a sensor (offset subsystems) → only trust it when SpO2 > 0 / a PPG pulse is visible.
 - Plot: two columns (EEG/physio left, Neon right); the EEG panel automatically takes the first `_notchhp` channel; configurable via `PLOT_SKIP`, `PLOT_RIGHT_CHANNELS`, `PLOT_PANELS`, `PLOT_TITLES`.
@@ -92,4 +97,5 @@ Goal: **mental workload** (primary: frontal theta ↑, parietal alpha ↓), affe
 - Battery displays in Simulink not wired.
 - Re-plug both caps to MWL16_v1 / MWL8_v1, run pilot check (PO3/PO4 contact).
 - Verify COG-BCI channel list (`channels.tsv`) contains all 16 positions.
+- Light barrier: test `start_lightbarrier.bat` on the recording laptop (check, setup, routing with cable + Wi-Fi); determine `gap_s` with real cars in the pilot.
 - Test `lab_markers.py` (incl. montage metadata in the XDF), `hrm_lsl_bridge.py`, `neon_lsl_bridge.py` v3, `start_session.bat` and the 8ch multimodal model with hardware.
